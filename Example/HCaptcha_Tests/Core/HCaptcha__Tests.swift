@@ -33,22 +33,31 @@ class HCaptcha__Tests: XCTestCase {
 
     func test__Sdk_Data_Keeps_Device_Hardware_Models() {
         for machine in ["iPhone18,2", "iPad16,3", "iPod9,1", "RealityDevice14,1"] {
-            XCTAssertEqual(HCaptchaSdkData.buildJson(machine: machine), "[\"\(machine)\"]")
+            XCTAssertEqual(HCaptchaSdkData.buildJson(machine: machine, physicalMemory: 8_053_063_680),
+                           "[\"\(machine)\",7680]")
         }
+    }
+
+    func test__Sdk_Data_Sends_Total_Memory_In_MiB() {
+        XCTAssertEqual(HCaptchaSdkData.buildJson(machine: "iPhone18,2", physicalMemory: 8_053_063_680 + 1_048_575),
+                       "[\"iPhone18,2\",7680]")
+        XCTAssertEqual(HCaptchaSdkData.buildJson(machine: "iPhone18,2", physicalMemory: 0), "[\"iPhone18,2\"]")
     }
 
     func test__Sdk_Data_Drops_Simulator_And_Mac_Values() {
         let machines: [String?] = ["arm64", "x86_64", "Mac14,2", "iPhone", "iPhone18", "iPhone18,2'", "", nil]
         for machine in machines {
-            XCTAssertEqual(HCaptchaSdkData.buildJson(machine: machine), "[]", String(describing: machine))
+            XCTAssertEqual(HCaptchaSdkData.buildJson(machine: machine, physicalMemory: 8_053_063_680),
+                           "[]",
+                           String(describing: machine))
         }
     }
 
     func test__Sdk_Data_Is_Valid_Json() throws {
         let data = try XCTUnwrap(HCaptchaSdkData.json.data(using: .utf8))
-        let sdkData = try JSONDecoder().decode([String].self, from: data)
+        let sdkData = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [Any])
 
-        XCTAssertLessThanOrEqual(sdkData.count, 1)
+        XCTAssertLessThanOrEqual(sdkData.count, 2)
     }
 
     func test__valid_js_customTheme() {
