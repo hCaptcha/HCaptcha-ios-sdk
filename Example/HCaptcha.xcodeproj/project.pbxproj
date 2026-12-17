@@ -1544,6 +1544,9 @@
 		BF4AFC740BD0C2F91E445432 /* XCLocalSwiftPackageReference ".." */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ..;
+			traits = (
+				RxSwift,
+			);
 		};
 /* End XCLocalSwiftPackageReference section */
 

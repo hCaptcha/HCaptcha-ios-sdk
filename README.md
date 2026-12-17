@@ -49,6 +49,14 @@ In Xcode, choose **File → Add Package Dependencies** and enter `https://github
 
 Select `HCaptcha` for the core SDK, `HCaptcha_RxSwift` for RxSwift extensions, and `HCaptcha_Journeylitics` for User Journeys. For a `Package.swift` dependency, use version `4.1.0` or later.
 
+With Xcode 26.4 (Swift 6.3) or later, `HCaptcha_RxSwift` also needs the `RxSwift` package trait, so that projects using only the core SDK don't fetch RxSwift. Enable it for HCaptcha in Xcode's **Package Dependencies** view, or in `Package.swift` (tools version 6.1 or later):
+
+``` swift
+.package(url: "https://github.com/hCaptcha/HCaptcha-ios-sdk", from: "<version>", traits: ["RxSwift"])
+```
+
+Without the trait, the build fails with `Unable to resolve module dependency: 'RxSwift'`. Earlier Xcode versions need no change.
+
 ### Carthage
 
 To install it, simply add the following line to your dependencies file:

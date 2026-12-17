@@ -98,12 +98,30 @@ platform :ios do
   desc "Build Swift Package"
   lane :spm_build do
     sdk = sh("xcrun", "--sdk", "iphoneos", "--show-sdk-path", log: false).strip
-    sh("xcrun", "swift", "build", "--sdk", sdk, "--triple", "arm64-apple-ios15.0")
+    build = ["xcrun", "swift", "build", "--sdk", sdk, "--triple", "arm64-apple-ios15.0"]
 
-    # Older SwiftPM versions cannot cross-build directly for xros.
-    ["visionOS", "visionOS Simulator"].each do |platform|
-      sh("xcrun", "xcodebuild", "-workspace", "..", "-scheme", "HCaptcha-Package",
-         "-destination", "generic/platform=#{platform}", "CODE_SIGNING_ALLOWED=NO", "build")
+    # Swift 6.3+ reads Package@swift-6.3.swift, where RxSwift is behind a trait.
+    swift_version = sh("xcrun", "swift", "--version", log: false)[/Swift version (\d+(\.\d+)+)/, 1]
+    unless Gem::Version.new(swift_version) >= Gem::Version.new("6.3")
+      sh(*build)
+      spm_build_visionos("..", "HCaptcha-Package")
+      next
+    end
+
+    sh(*build, "--traits", "RxSwift")
+
+    Dir.mktmpdir do |dir|
+      spm_consumer(dir, products: ["HCaptcha", "HCaptcha_Journeylitics"])
+      sh("xcrun", "swift", "package", "--package-path", dir, "resolve")
+      if File.exist?(File.join(dir, ".build/checkouts/RxSwift"))
+        UI.user_error!("RxSwift was fetched without the RxSwift trait")
+      end
+    end
+
+    # xcodebuild cannot enable traits for a root package, so build through a consumer.
+    Dir.mktmpdir do |dir|
+      spm_consumer(dir, products: ["HCaptcha", "HCaptcha_RxSwift", "HCaptcha_Journeylitics"], traits: ["RxSwift"])
+      spm_build_visionos(dir, "Consumer")
     end
   end
 
@@ -208,6 +226,36 @@ platform :ios do
   end
 
   # Private
+
+  # Older SwiftPM versions cannot cross-build directly for xros.
+  def spm_build_visionos(workspace, scheme)
+    ["visionOS", "visionOS Simulator"].each do |platform|
+      sh("xcrun", "xcodebuild", "-workspace", workspace, "-scheme", scheme,
+         "-destination", "generic/platform=#{platform}", "CODE_SIGNING_ALLOWED=NO", "build")
+    end
+  end
+
+  # Writes a package that depends on this checkout the way an SDK user would.
+  def spm_consumer(dir, products:, traits: nil)
+    root = File.expand_path("..", __dir__)
+    dependencies = products.map { |name| ".product(name: \"#{name}\", package: \"#{File.basename(root)}\")" }
+    traits_argument = ", traits: #{traits}" if traits
+    sources = File.join(dir, "Sources/Consumer")
+    FileUtils.mkdir_p(sources)
+    File.write(File.join(sources, "Consumer.swift"), products.map { |name| "import #{name}\n" }.join)
+    File.write(File.join(dir, "Package.swift"), <<~SWIFT)
+      // swift-tools-version:6.1
+      import PackageDescription
+
+      let package = Package(
+          name: "Consumer",
+          platforms: [.iOS(.v15), .visionOS(.v1)],
+          products: [.library(name: "Consumer", targets: ["Consumer"])],
+          dependencies: [.package(path: "#{root}"#{traits_argument})],
+          targets: [.target(name: "Consumer", dependencies: [#{dependencies.join(", ")}])]
+      )
+    SWIFT
+  end
 
   def select_similar_simulator(args)
     simulators = FastlaneCore::Simulator.all.select { |simulator| simulator.os_type == "iOS" }

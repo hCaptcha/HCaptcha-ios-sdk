@@ -138,6 +138,18 @@ jobs:
           - os: macos-15
             xcode: '16.4'
             primary: true
+          # Oldest Xcode available on GitHub runners
+          - os: macos-15
+            xcode: '16.0'
+            primary: false
+          # Last Xcode that reads Package.swift
+          - os: macos-26
+            xcode: '26.3'
+            primary: false
+          # First Xcode that reads Package@swift-6.3.swift
+          - os: macos-26
+            xcode: '26.4.1'
+            primary: false
           - os: macos-26
             xcode: '26.6'
             primary: false
